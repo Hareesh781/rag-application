@@ -1,0 +1,25 @@
+# Local secrets (keep the template)
+.env
+.env.*
+!.env.example
+
+# Python environments and generated files
+rag_env/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local vector database and private documents
+backend/chroma_db/
+backend/sample_data/*.pdf
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# Uploaded PDFs and local document catalog
+backend/data/
