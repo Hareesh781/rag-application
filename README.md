@@ -1,8 +1,8 @@
 # Hareesh RAG Application
 
-A small React frontend for the existing Python RAG application. Upload PDFs in the sidebar, ask questions, and remove documents when you no longer need them.
+A PDF question-answering application developed by Hareesh, with a React frontend and Python backend. Upload PDFs in the sidebar, ask questions, and remove documents when you no longer need them.
 
-The core approach stays the same:
+The application uses the following retrieval pipeline:
 
 `PDF → text chunks → local embeddings / Chroma → hybrid vector + BM25 search → Gemini answer`
 
@@ -98,5 +98,3 @@ npm run preview
 ```
 
 Keep the backend running for preview. The existing `backend/test_*.py` files are manual learning scripts, not an isolated unit-test suite. Some call Google, download models, or write to Chroma. Run them individually rather than executing the whole directory as tests. Do not repeatedly run the old indexing script, which can add duplicate legacy chunks.
-
-Frontend layout inspired by [Mini AI Knowledge Bot](https://github.com/tharunkumar171717/Mini-AI-Knowledge-Bot/tree/main/frontend); the app uses your original Python retrieval services.
