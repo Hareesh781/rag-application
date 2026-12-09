@@ -1,6 +1,6 @@
-# Hareesh RAG Application
+# RAG Application
 
-A PDF question-answering application developed by Hareesh, with a React frontend and Python backend. Upload PDFs in the sidebar, ask questions, and remove documents when you no longer need them.
+A PDF question-answering application with a React frontend and Python backend. Upload PDFs in the sidebar, ask questions, and remove documents when you no longer need them.
 
 The application uses the following retrieval pipeline:
 
@@ -19,7 +19,7 @@ cp .env.example .env
 
 If `rag_env` and `.env` already exist, keep them: activate the environment and install any missing requirements. Do not overwrite your API key. `python-multipart` is required for uploads.
 
-Set `GOOGLE_API_KEY` in `.env`. `GEMINI_MODEL` is optional and preserves your previous default when omitted. If the model is unavailable to your Google account, set an available model name and restart the backend.
+Set `GOOGLE_API_KEY` in `.env`. Set `GEMINI_MODEL` to override the default model. If the model is unavailable to your Google account, set an available model name and restart the backend.
 
 ## Run
 
@@ -46,18 +46,16 @@ Open the URL Vite prints, normally http://localhost:5173. Vite proxies `/api` to
 - PDFs are parsed, split and embedded once at upload, not for every question. The same uploaded file is identified by its content and is not indexed twice.
 - Questions search all documents currently listed in the sidebar. Scanned/image-only PDFs need OCR before upload; this app does not add OCR.
 - **Remove** deletes that document's indexed chunks and its uploaded copy. It also invalidates retrieval/answer caches. Other documents remain available.
-- Your original sample PDF is initially listed if it exists. It reuses its legacy index, or is indexed on first question if necessary. Removing it removes it from search but preserves your original PDF on disk. It stays removed after a restart.
+- An optional local sample PDF is listed if configured and present. It uses an existing index or is indexed on the first question. Removing it removes it from search but preserves the sample file on disk. It stays removed after a restart.
 - Uploads and their catalog are stored under `backend/data/`; Chroma stays in `backend/chroma_db/`. Both are local data and ignored by Git. Keep both folders together when backing up the knowledge base.
 
-The original sample is `backend/sample_data/Golla_Hareesh_resume_FDE.pdf`. It is ignored by Git as a private document. New users can upload their own PDFs instead; that sample is optional. The old manual indexing script is still available, but sidebar uploads handle indexing automatically.
+Upload PDFs through the sidebar to index them automatically. Private sample documents, uploads, and generated indexes are excluded from Git.
 
-## Why answers are faster
+## Retrieval and performance
 
-Previously every question made a Gemini query-rewriting call, up to three sequential hybrid searches, cross-encoder reranking, then another Gemini answer call. The first request also loaded the large reranking model.
+The default performs one hybrid search and one Gemini answer call. Provider requests have a 30-second timeout and use one attempt. Vector and BM25 results are combined locally. The BM25 index is reused until documents change; the reranker loads only when enabled. Up to 64 repeated identical questions are cached in memory, with cache keys tied to document changes.
 
-The default now performs one hybrid search and one Gemini answer call. The provider request has a 30-second timeout and uses one attempt instead of the library default of up to six, so provider failures do not silently trigger a long retry cycle. Vector and BM25 results are combined locally. The BM25 index is reused until documents change; the larger reranker loads only when enabled. Up to 64 repeated identical questions are cached in memory, with cache keys tied to document changes so deleted/added content cannot reuse stale answers.
-
-For complex questions, the original extra steps remain available:
+For complex questions, enable query rewriting and reranking:
 
 ```dotenv
 RAG_QUERY_REWRITING=true
@@ -97,4 +95,4 @@ npm run build
 npm run preview
 ```
 
-Keep the backend running for preview. The existing `backend/test_*.py` files are manual learning scripts, not an isolated unit-test suite. Some call Google, download models, or write to Chroma. Run them individually rather than executing the whole directory as tests. Do not repeatedly run the old indexing script, which can add duplicate legacy chunks.
+Keep the backend running for preview. The `backend/test_*.py` files are manual diagnostic scripts. Some call Google, download models, or write to Chroma. Run them individually rather than executing the whole directory as tests. Repeatedly running the manual indexing script can add duplicate chunks.
