@@ -15,7 +15,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from backend.main import QuestionRequest, _answer_mode
-from backend.services.browser_index import MAX_CHUNKS, BusyError, build_index, search
+from backend.services.browser_index import MAX_INDEX_MB, BusyError, build_index, search
 
 # Vercel rejects request bodies over 4.5 MB.
 MAX_FILE_MB = 4
@@ -24,12 +24,12 @@ app = FastAPI(title="RAG Application (hosted)")
 
 
 class Chunk(BaseModel):
-    text: str = Field(max_length=1000)
+    text: str = Field(max_length=2500)
     vector: str = Field(max_length=400)
 
 
 class HostedQuestion(QuestionRequest):
-    index: list[Chunk] = Field(default_factory=list, max_length=MAX_CHUNKS)
+    index: list[Chunk] = Field(default_factory=list, max_length=10_000)
 
 
 def _require_key():
@@ -39,7 +39,7 @@ def _require_key():
 
 @app.get("/api/health")
 def health():
-    return {"message": "RAG backend is running!", "storage": "browser", "max_file_mb": MAX_FILE_MB, "max_chunks": MAX_CHUNKS}
+    return {"message": "RAG backend is running!", "storage": "browser", "max_file_mb": MAX_FILE_MB, "max_index_mb": MAX_INDEX_MB}
 
 
 @app.post("/api/documents")
@@ -55,11 +55,9 @@ def upload_document(file: UploadFile = File(...)):
         index = build_index(content)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    except BusyError as error:
-        raise HTTPException(status_code=429, detail=str(error)) from error
     except Exception as error:
         raise HTTPException(status_code=503, detail="Could not index the PDF. Please try again.") from error
-    document = {"id": hashlib.sha256(content).hexdigest(), "name": name[:200], "status": "ready", "chunks": len(index)}
+    document = {"id": hashlib.sha256(content).hexdigest(), "name": name[:200], "status": "ready", "chunks": len(index), "words_only": not index[0]["vector"]}
     return {"document": document, "index": index}
 
 
@@ -76,8 +74,6 @@ def ask(request: HostedQuestion):
         if mode != "general":
             context = "\n\n".join(search(request.question, [chunk.model_dump() for chunk in request.index]))
         return {"answer": generate_answer(request.question, context, mode=mode)}
-    except BusyError as error:
-        raise HTTPException(status_code=429, detail=str(error)) from error
     except Exception as error:
         if "429" in str(error) or "RESOURCE_EXHAUSTED" in str(error):
             raise HTTPException(status_code=429, detail=str(BusyError())) from error

@@ -93,6 +93,7 @@ This is a local, single-workspace application. All listed documents belong to th
 
 - **Embeddings** come from `gemini-embedding-001` instead of a local model. Search still combines vectors and BM25, and answers use the same prompts.
 - **Documents stay in the visitor's browser** (IndexedDB). The server stores nothing, so visitors never see each other's files. The browser sends its search index with each question.
+- Gemini's free plan embeds 100 texts a minute, shared by all visitors. Longer PDFs get larger chunks, and past the limit a document is searched by keywords only. Its card then says "keyword search"; remove it and upload it again later for full search.
 - PDFs can be up to 4 MB, because Vercel limits request size. Query rewriting and reranking are not available.
 
 To deploy, import the repository in Vercel with the **Other** preset and add `GOOGLE_API_KEY` as an environment variable. `GEMINI_MODEL` is optional. Everyone who opens the site uses that key's quota.

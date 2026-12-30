@@ -44,7 +44,7 @@ export const serverLibrary = {
     questionData: async () => ({}),
 };
 
-export const browserLibrary = ({ max_file_mb: maxFileMb, max_chunks: maxChunks }) => {
+export const browserLibrary = ({ max_file_mb: maxFileMb, max_index_mb: maxIndexMb }) => {
     const all = () => run('readonly', store => store.getAll());
     return {
         maxFileMb,
@@ -52,7 +52,8 @@ export const browserLibrary = ({ max_file_mb: maxFileMb, max_chunks: maxChunks }
         add: async (file) => {
             const { document, index } = await upload(file);
             const others = (await all()).filter(item => item.id !== document.id);
-            if (others.reduce((total, item) => total + item.chunks, document.chunks) > maxChunks) {
+            const size = new Blob([JSON.stringify([index, ...others.map(item => item.index)])]).size;
+            if (size > maxIndexMb * 1024 * 1024) {
                 throw new Error('Your documents are too large together. Remove one and try again.');
             }
             await run('readwrite', store => store.put({ ...document, index }));

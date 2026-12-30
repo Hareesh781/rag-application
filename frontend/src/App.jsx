@@ -140,7 +140,7 @@ function App() {
                     {documents.map(document => (
                         <div className="document-card" key={document.id}>
                             <span className="file-icon" aria-hidden="true">PDF</span>
-                            <div className="document-info"><strong>{document.name}</strong><span>{document.status === 'ready' ? `Ready · ${document.chunks || 0} chunks` : 'Available · indexes on first question'}</span></div>
+                            <div className="document-info"><strong>{document.name}</strong><span>{document.status === 'ready' ? `Ready · ${document.chunks || 0} chunks${document.words_only ? ' · keyword search' : ''}` : 'Available · indexes on first question'}</span></div>
                             <button className="remove-document" aria-label={`Remove ${document.name}`} disabled={loading || documentBusy} onClick={() => removeDocument(document)}>Remove</button>
                         </div>
                     ))}
