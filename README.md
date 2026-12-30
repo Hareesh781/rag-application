@@ -87,6 +87,16 @@ Answers are labeled `General knowledge:` or `From your documents:`. General know
 
 This is a local, single-workspace application. All listed documents belong to the same knowledge base; the default single backend process coordinates document changes with questions.
 
+## Hosted version (Vercel)
+
+`vercel.json` builds the frontend and runs `api/index.py` for `/api/*`. It differs from the local app because serverless functions keep no files and cannot fit the local embedding model:
+
+- **Embeddings** come from `gemini-embedding-001` instead of a local model. Search still combines vectors and BM25, and answers use the same prompts.
+- **Documents stay in the visitor's browser** (IndexedDB). The server stores nothing, so visitors never see each other's files. The browser sends its search index with each question.
+- PDFs can be up to 4 MB, because Vercel limits request size. Query rewriting and reranking are not available.
+
+To deploy, import the repository in Vercel with the **Other** preset and add `GOOGLE_API_KEY` as an environment variable. `GEMINI_MODEL` is optional. Everyone who opens the site uses that key's quota.
+
 ## Build and manual scripts
 
 ```bash

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { browserLibrary, readResponse, serverLibrary } from './library.js';
 
 const suggestions = [
     "Summarize my documents.",
@@ -21,37 +22,31 @@ function App() {
     const bottom = useRef(null);
     const input = useRef(null);
 
-    const readResponse = async (response) => {
-        const result = await response.json();
-        if (!response.ok) {
-            throw new Error(typeof result.detail === 'string' ? result.detail : 'The request failed. Please try again.');
-        }
-        return result;
-    };
+    const [library, setLibrary] = useState(serverLibrary);
 
-    const refreshDocuments = async (signal) => {
-        const result = await readResponse(await fetch('/api/documents', { signal }));
-        setDocuments(result.documents);
-    };
+    const refreshDocuments = async () => setDocuments(await library.list());
 
     useEffect(() => {
         const controller = new AbortController();
-        refreshDocuments(controller.signal)
-            .catch(error => {
+        const start = async () => {
+            let store = serverLibrary;
+            try {
+                const health = await readResponse(await fetch('/api/health', { signal: controller.signal }));
+                if (health.storage === 'browser') store = browserLibrary(health);
+                setLibrary(store);
+                setConnection('Backend connected');
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                setConnection('Start the backend to chat');
+            }
+            try {
+                setDocuments(await store.list(controller.signal));
+            } catch (error) {
                 if (error.name !== 'AbortError') setDocumentError('Could not load documents. Check the backend and refresh this page.');
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setDocumentsLoading(false);
-            });
-        fetch('/api/health', { signal: controller.signal })
-            .then(response => {
-                if (!response.ok) throw new Error('Backend unavailable');
-                return response.json();
-            })
-            .then(() => setConnection('Backend connected'))
-            .catch(error => {
-                if (error.name !== 'AbortError') setConnection('Start the backend to chat');
-            });
+            }
+            if (!controller.signal.aborted) setDocumentsLoading(false);
+        };
+        start();
         return () => controller.abort();
     }, []);
 
@@ -62,17 +57,15 @@ function App() {
     const uploadDocument = async (event) => {
         const file = event.target.files?.[0];
         if (!file || documentBusy || loading) return;
-        if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 10 * 1024 * 1024) {
-            setDocumentError('Choose a PDF no larger than 10 MB.');
+        if (!file.name.toLowerCase().endsWith('.pdf') || file.size > library.maxFileMb * 1024 * 1024) {
+            setDocumentError(`Choose a PDF no larger than ${library.maxFileMb} MB.`);
             event.target.value = '';
             return;
         }
         setDocumentBusy(true);
         setDocumentError('');
         try {
-            const form = new FormData();
-            form.append('file', file);
-            await readResponse(await fetch('/api/documents', { method: 'POST', body: form }));
+            await library.add(file);
             await refreshDocuments();
             setConnection('Backend connected');
         } catch (error) {
@@ -88,7 +81,7 @@ function App() {
         setDocumentBusy(true);
         setDocumentError('');
         try {
-            await readResponse(await fetch(`/api/documents/${encodeURIComponent(document.id)}`, { method: 'DELETE' }));
+            await library.remove(document.id);
             await refreshDocuments();
         } catch (error) {
             setDocumentError(error.message === 'Failed to fetch' ? 'Cannot reach the backend. Please try again.' : error.message);
@@ -111,7 +104,7 @@ function App() {
             const response = await fetch('/api/ask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ question: text, mode }),
+                body: JSON.stringify({ question: text, mode, ...(mode === 'general' ? {} : await library.questionData()) }),
             });
             const result = await response.json();
             if (!response.ok) {
@@ -138,7 +131,7 @@ function App() {
                 <div className="section-title">KNOWLEDGE BASE <span>{documents.length}</span></div>
                 <input ref={fileInput} className="sr-only" type="file" accept=".pdf,application/pdf" aria-label="Choose a PDF to upload" disabled={loading || documentBusy || documentsLoading} onChange={uploadDocument} />
                 <button className="upload-button" disabled={loading || documentBusy || documentsLoading} onClick={() => fileInput.current?.click()}>+ Upload document</button>
-                <p className="upload-note">PDF files · Up to 10 MB</p>
+                <p className="upload-note">PDF files · Up to {library.maxFileMb} MB</p>
                 {documentBusy && <p className="document-progress" role="status">Updating documents… Indexing a new PDF can take longer on first use.</p>}
                 {documentError && <p className="error document-error" role="alert">{documentError}</p>}
                 <div className="document-list">
@@ -152,7 +145,7 @@ function App() {
                         </div>
                     ))}
                 </div>
-                <p className="sidebar-note">Questions search the documents listed here. Removing a document removes its searchable content.</p>
+                <p className="sidebar-note">Questions search the documents listed here. Removing a document removes its searchable content.{library !== serverLibrary && ' They are saved only in this browser.'}</p>
                 <div className="sidebar-footer"><span className="status-dot" aria-hidden="true"></span><span role="status">{connection}</span></div>
             </aside>
 
